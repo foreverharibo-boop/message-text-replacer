@@ -1,0 +1,15 @@
+{
+    "display_name": "메시지 치환기",
+    "loading_order": 99,
+    "requires": [],
+    "optional": [],
+    "dependencies": [],
+    "js": "index.js",
+    "css": "style.css",
+    "author": "담은",
+    "version": "1.0.0",
+    "auto_update": false,
+    "hooks": {
+        "activate": "init"
+    }
+}

@@ -1,0 +1,389 @@
+const EXTENSION_ID = 'message-text-replacer';
+const BUTTON_CLASS = `${EXTENSION_ID}__button`;
+const OVERLAY_CLASS = `${EXTENSION_ID}__overlay`;
+
+let initialized = false;
+let eventsAttached = false;
+let observer = null;
+let refreshTimer = null;
+
+function getContext() {
+    return globalThis.SillyTavern?.getContext?.() ?? null;
+}
+
+function notify(type, message) {
+    const toast = globalThis.toastr?.[type];
+    if (typeof toast === 'function') {
+        toast(message);
+    }
+}
+
+function escapeRegExp(text) {
+    return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Replaces every literal match. The i flag makes English matching
+ * case-insensitive, while the u flag keeps Unicode text safe.
+ */
+function replaceAllLiteral(source, search, replacement) {
+    if (!search) {
+        return source;
+    }
+
+    const pattern = new RegExp(escapeRegExp(search), 'giu');
+    return source.replace(pattern, () => replacement);
+}
+
+function nonEmptyString(value) {
+    return typeof value === 'string' && value.length > 0 ? value : null;
+}
+
+function getCurrentSwipeExtra(message) {
+    if (!Array.isArray(message?.swipe_info)) {
+        return null;
+    }
+
+    const swipeId = Number(message.swipe_id);
+    if (!Number.isInteger(swipeId) || swipeId < 0) {
+        return null;
+    }
+
+    return message.swipe_info[swipeId]?.extra ?? null;
+}
+
+/**
+ * SillyTavern's translation layer stores the shown translation in
+ * extra.display_text. Prefer the current swipe's translation, then the
+ * message-level translation, and finally the untouched message text.
+ */
+function getMessageSource(message) {
+    const swipeExtra = getCurrentSwipeExtra(message);
+    const translated =
+        nonEmptyString(swipeExtra?.display_text) ??
+        nonEmptyString(message?.extra?.display_text);
+
+    if (translated !== null) {
+        return { text: translated, kind: '번역본' };
+    }
+
+    return { text: String(message?.mes ?? ''), kind: '원문' };
+}
+
+function scheduleButtonsRefresh(delay = 0) {
+    clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(addButtonsToRenderedMessages, delay);
+}
+
+function makeActionButton(messageId) {
+    const button = document.createElement('div');
+    button.className = `mes_button interactable ${BUTTON_CLASS}`;
+    button.dataset.mesid = String(messageId);
+    button.title = '메시지 치환하기';
+    button.setAttribute('aria-label', '메시지 치환하기');
+    button.setAttribute('role', 'button');
+    button.tabIndex = 0;
+    button.innerHTML = '<i class="fa-solid fa-arrow-right-arrow-left" aria-hidden="true"></i>';
+    return button;
+}
+
+function addButtonToMessage(messageElement) {
+    if (!(messageElement instanceof HTMLElement)) {
+        return;
+    }
+
+    if (messageElement.querySelector(`.${BUTTON_CLASS}`)) {
+        return;
+    }
+
+    const messageId = Number.parseInt(messageElement.getAttribute('mesid') ?? '', 10);
+    if (!Number.isInteger(messageId) || messageId < 0) {
+        return;
+    }
+
+    const context = getContext();
+    if (!context?.chat?.[messageId]) {
+        return;
+    }
+
+    const container =
+        messageElement.querySelector('.extraMesButtons') ??
+        messageElement.querySelector('.mes_buttons');
+
+    if (!container) {
+        return;
+    }
+
+    container.insertBefore(makeActionButton(messageId), container.firstChild);
+}
+
+function addButtonsToRenderedMessages() {
+    document.querySelectorAll('#chat .mes[mesid], .mes[mesid]').forEach(addButtonToMessage);
+}
+
+function createLabeledField(labelText, element) {
+    const label = document.createElement('label');
+    label.className = `${EXTENSION_ID}__field`;
+
+    const title = document.createElement('span');
+    title.className = `${EXTENSION_ID}__label`;
+    title.textContent = labelText;
+
+    label.append(title, element);
+    return label;
+}
+
+function createTextarea(className, value, readOnly = false) {
+    const textarea = document.createElement('textarea');
+    textarea.className = `text_pole ${className}`;
+    textarea.value = value;
+    textarea.readOnly = readOnly;
+    textarea.spellcheck = false;
+    return textarea;
+}
+
+function closePopup(overlay) {
+    if (!overlay?.isConnected) {
+        return;
+    }
+
+    document.removeEventListener('keydown', overlay.__escapeHandler, true);
+    overlay.remove();
+}
+
+async function copyText(text) {
+    try {
+        await navigator.clipboard.writeText(text);
+        return true;
+    } catch {
+        const fallback = document.createElement('textarea');
+        fallback.value = text;
+        fallback.style.position = 'fixed';
+        fallback.style.opacity = '0';
+        fallback.style.pointerEvents = 'none';
+        document.body.appendChild(fallback);
+        fallback.focus();
+        fallback.select();
+
+        try {
+            return document.execCommand('copy');
+        } finally {
+            fallback.remove();
+        }
+    }
+}
+
+function openReplacer(messageId) {
+    const context = getContext();
+    const message = context?.chat?.[messageId];
+    if (!message) {
+        notify('error', '메시지를 불러오지 못했습니다.');
+        return;
+    }
+
+    document.querySelectorAll(`.${OVERLAY_CLASS}`).forEach(element => closePopup(element));
+
+    const source = getMessageSource(message);
+    const overlay = document.createElement('div');
+    overlay.className = OVERLAY_CLASS;
+    overlay.innerHTML = `
+        <section class="${EXTENSION_ID}__dialog" role="dialog" aria-modal="true" aria-labelledby="${EXTENSION_ID}__title">
+            <header class="${EXTENSION_ID}__header">
+                <div>
+                    <h3 id="${EXTENSION_ID}__title">메시지 치환기</h3>
+                    <span class="${EXTENSION_ID}__source-badge"></span>
+                </div>
+                <button type="button" class="menu_button ${EXTENSION_ID}__close" aria-label="닫기" title="닫기">
+                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                </button>
+            </header>
+            <div class="${EXTENSION_ID}__body"></div>
+            <footer class="${EXTENSION_ID}__footer">
+                <button type="button" class="menu_button ${EXTENSION_ID}__dismiss">닫기</button>
+                <button type="button" class="menu_button menu_button_icon ${EXTENSION_ID}__copy">
+                    <i class="fa-solid fa-copy" aria-hidden="true"></i>
+                    결과 복사
+                </button>
+            </footer>
+        </section>
+    `;
+
+    const body = overlay.querySelector(`.${EXTENSION_ID}__body`);
+    const badge = overlay.querySelector(`.${EXTENSION_ID}__source-badge`);
+    badge.textContent = source.kind;
+
+    const sourceArea = createTextarea(`${EXTENSION_ID}__source`, source.text, true);
+    const searchInput = document.createElement('input');
+    searchInput.type = 'text';
+    searchInput.className = `text_pole ${EXTENSION_ID}__search`;
+    searchInput.placeholder = '예: Hongjin';
+    searchInput.autocomplete = 'off';
+
+    const replacementInput = document.createElement('input');
+    replacementInput.type = 'text';
+    replacementInput.className = `text_pole ${EXTENSION_ID}__replacement`;
+    replacementInput.placeholder = '예: 홍진';
+    replacementInput.autocomplete = 'off';
+
+    const resultArea = createTextarea(`${EXTENSION_ID}__result`, source.text, false);
+    resultArea.placeholder = '치환 결과가 여기에 표시됩니다.';
+
+    const inputGrid = document.createElement('div');
+    inputGrid.className = `${EXTENSION_ID}__input-grid`;
+    inputGrid.append(
+        createLabeledField('찾을 단어', searchInput),
+        createLabeledField('바꿀 단어', replacementInput),
+    );
+
+    const applyButton = document.createElement('button');
+    applyButton.type = 'button';
+    applyButton.className = `menu_button menu_button_icon ${EXTENSION_ID}__apply`;
+    applyButton.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> 치환 적용';
+
+    const applyRow = document.createElement('div');
+    applyRow.className = `${EXTENSION_ID}__apply-row`;
+    const hint = document.createElement('span');
+    hint.textContent = '영문은 대소문자와 관계없이 모두 치환됩니다.';
+    applyRow.append(hint, applyButton);
+
+    body.append(
+        createLabeledField(`불러온 ${source.kind}`, sourceArea),
+        inputGrid,
+        applyRow,
+        createLabeledField('결과 · 직접 수정 가능', resultArea),
+    );
+
+    const runReplacement = () => {
+        if (!searchInput.value) {
+            notify('warning', '찾을 단어를 입력해주세요.');
+            searchInput.focus();
+            return;
+        }
+
+        resultArea.value = replaceAllLiteral(
+            source.text,
+            searchInput.value,
+            replacementInput.value,
+        );
+        resultArea.focus();
+    };
+
+    applyButton.addEventListener('click', runReplacement);
+    [searchInput, replacementInput].forEach(input => {
+        input.addEventListener('keydown', event => {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                event.stopPropagation();
+                runReplacement();
+            }
+        });
+    });
+
+    const dismiss = () => closePopup(overlay);
+    overlay.querySelector(`.${EXTENSION_ID}__close`).addEventListener('click', dismiss);
+    overlay.querySelector(`.${EXTENSION_ID}__dismiss`).addEventListener('click', dismiss);
+    overlay.addEventListener('mousedown', event => {
+        if (event.target === overlay) {
+            dismiss();
+        }
+    });
+
+    overlay.querySelector(`.${EXTENSION_ID}__copy`).addEventListener('click', async () => {
+        const copied = await copyText(resultArea.value);
+        notify(copied ? 'success' : 'error', copied ? '치환 결과를 복사했습니다.' : '복사하지 못했습니다.');
+    });
+
+    overlay.__escapeHandler = event => {
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            dismiss();
+        }
+    };
+    document.addEventListener('keydown', overlay.__escapeHandler, true);
+
+    document.body.appendChild(overlay);
+    setTimeout(() => searchInput.focus(), 50);
+}
+
+function onDocumentClick(event) {
+    const button = event.target.closest?.(`.${BUTTON_CLASS}`);
+    if (!button) {
+        return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+    const messageId = Number.parseInt(button.dataset.mesid ?? '', 10);
+    if (Number.isInteger(messageId)) {
+        openReplacer(messageId);
+    }
+}
+
+function onDocumentKeydown(event) {
+    const button = event.target.closest?.(`.${BUTTON_CLASS}`);
+    if (!button || (event.key !== 'Enter' && event.key !== ' ')) {
+        return;
+    }
+
+    event.preventDefault();
+    button.click();
+}
+
+function attachSillyTavernEvents() {
+    if (eventsAttached) {
+        return;
+    }
+
+    const context = getContext();
+    if (!context?.eventSource || !context?.event_types) {
+        setTimeout(attachSillyTavernEvents, 500);
+        return;
+    }
+
+    const eventKeys = [
+        'APP_READY',
+        'CHAT_CHANGED',
+        'CHARACTER_MESSAGE_RENDERED',
+        'USER_MESSAGE_RENDERED',
+        'MESSAGE_EDITED',
+        'MESSAGE_SWIPED',
+    ];
+
+    for (const key of eventKeys) {
+        const eventName = context.event_types[key];
+        if (eventName) {
+            context.eventSource.on(eventName, () => scheduleButtonsRefresh(30));
+        }
+    }
+
+    eventsAttached = true;
+}
+
+function initialize() {
+    if (initialized) {
+        scheduleButtonsRefresh();
+        attachSillyTavernEvents();
+        return;
+    }
+
+    initialized = true;
+    document.addEventListener('click', onDocumentClick);
+    document.addEventListener('keydown', onDocumentKeydown);
+
+    observer = new MutationObserver(() => scheduleButtonsRefresh(20));
+    observer.observe(document.body, { childList: true, subtree: true });
+
+    attachSillyTavernEvents();
+    scheduleButtonsRefresh();
+}
+
+export function init() {
+    initialize();
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initialize, { once: true });
+} else {
+    initialize();
+}

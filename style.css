@@ -1,0 +1,211 @@
+body:has(.message-text-replacer__overlay) {
+    overflow: hidden;
+}
+
+.message-text-replacer__button {
+    cursor: pointer;
+}
+
+.message-text-replacer__overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 100000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+    background: rgb(0 0 0 / 58%);
+    backdrop-filter: blur(4px);
+}
+
+.message-text-replacer__dialog {
+    display: flex;
+    flex-direction: column;
+    width: min(760px, 100%);
+    max-height: min(860px, calc(100dvh - 36px));
+    overflow: hidden;
+    color: var(--SmartThemeBodyColor, #eee);
+    background: var(--SmartThemeBlurTintColor, #25252b);
+    background: color-mix(in srgb, var(--SmartThemeBlurTintColor, #25252b) 94%, transparent);
+    border: 1px solid var(--SmartThemeBorderColor, #666);
+    border-radius: 16px;
+    box-shadow: 0 18px 60px rgb(0 0 0 / 45%);
+}
+
+.message-text-replacer__header,
+.message-text-replacer__footer {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 16px;
+}
+
+.message-text-replacer__header {
+    border-bottom: 1px solid var(--SmartThemeBorderColor, #666);
+}
+
+.message-text-replacer__header > div {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+}
+
+.message-text-replacer__header h3 {
+    margin: 0;
+    font-size: 1.05rem;
+    line-height: 1.2;
+}
+
+.message-text-replacer__source-badge {
+    padding: 3px 8px;
+    color: var(--SmartThemeBodyColor, #eee);
+    background: rgb(127 127 127 / 18%);
+    border: 1px solid var(--SmartThemeBorderColor, #666);
+    border-radius: 999px;
+    font-size: 0.75rem;
+    white-space: nowrap;
+}
+
+.message-text-replacer__close {
+    flex: 0 0 auto;
+    width: 36px;
+    min-width: 36px;
+    height: 36px;
+    padding: 0;
+}
+
+.message-text-replacer__body {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-height: 0;
+    padding: 16px;
+    overflow: auto;
+}
+
+.message-text-replacer__field {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+}
+
+.message-text-replacer__label {
+    font-size: 0.83rem;
+    font-weight: 650;
+    opacity: 0.9;
+}
+
+.message-text-replacer__input-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 12px;
+}
+
+.message-text-replacer__input-grid input {
+    width: 100%;
+    min-width: 0;
+    height: 42px;
+    box-sizing: border-box;
+}
+
+.message-text-replacer__source,
+.message-text-replacer__result {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    resize: vertical;
+    white-space: pre-wrap;
+    line-height: 1.55;
+}
+
+.message-text-replacer__source {
+    min-height: 112px;
+    max-height: 210px;
+    opacity: 0.82;
+}
+
+.message-text-replacer__result {
+    min-height: 220px;
+}
+
+.message-text-replacer__apply-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.message-text-replacer__apply-row > span {
+    color: var(--SmartThemeBodyColor, #eee);
+    font-size: 0.78rem;
+    opacity: 0.62;
+}
+
+.message-text-replacer__apply,
+.message-text-replacer__copy {
+    min-height: 40px;
+    white-space: nowrap;
+}
+
+.message-text-replacer__footer {
+    justify-content: flex-end;
+    border-top: 1px solid var(--SmartThemeBorderColor, #666);
+}
+
+.message-text-replacer__copy {
+    border-color: var(--SmartThemeQuoteColor, #6ea8fe);
+}
+
+@media (max-width: 600px) {
+    .message-text-replacer__overlay {
+        align-items: flex-end;
+        padding: 0;
+    }
+
+    .message-text-replacer__dialog {
+        width: 100%;
+        max-height: 92dvh;
+        border-right: 0;
+        border-bottom: 0;
+        border-left: 0;
+        border-radius: 16px 16px 0 0;
+    }
+
+    .message-text-replacer__body {
+        gap: 12px;
+        padding: 14px;
+    }
+
+    .message-text-replacer__input-grid {
+        grid-template-columns: 1fr;
+        gap: 10px;
+    }
+
+    .message-text-replacer__apply-row {
+        align-items: stretch;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .message-text-replacer__apply {
+        width: 100%;
+    }
+
+    .message-text-replacer__source {
+        min-height: 92px;
+        max-height: 145px;
+    }
+
+    .message-text-replacer__result {
+        min-height: 190px;
+    }
+
+    .message-text-replacer__footer > button {
+        flex: 1 1 0;
+    }
+}
