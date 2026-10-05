@@ -163,17 +163,15 @@ body:has(.message-text-replacer__overlay) {
 
 @media (max-width: 600px) {
     .message-text-replacer__overlay {
-        align-items: flex-end;
-        padding: 0;
+        align-items: center;
+        justify-content: center;
+        padding: 12px;
     }
 
     .message-text-replacer__dialog {
-        width: 100%;
-        max-height: 92dvh;
-        border-right: 0;
-        border-bottom: 0;
-        border-left: 0;
-        border-radius: 16px 16px 0 0;
+        width: min(100%, 720px);
+        max-height: calc(100dvh - 24px);
+        border-radius: 16px;
     }
 
     .message-text-replacer__body {

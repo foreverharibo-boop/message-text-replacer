@@ -84,6 +84,20 @@ function makeActionButton(messageId) {
     button.setAttribute('role', 'button');
     button.tabIndex = 0;
     button.innerHTML = '<i class="fa-solid fa-right-left" aria-hidden="true"></i>';
+
+    // SillyTavern also listens to clicks inside the message action bar and may
+    // close/rebuild it before a document-level delegated handler runs.
+    // Bind directly to the button and stop the pointer event at its source.
+    button.addEventListener('pointerdown', event => {
+        event.stopPropagation();
+    });
+    button.addEventListener('click', event => {
+        event.preventDefault();
+        event.stopPropagation();
+        event.stopImmediatePropagation();
+        openReplacer(messageId);
+    });
+
     return button;
 }
 
