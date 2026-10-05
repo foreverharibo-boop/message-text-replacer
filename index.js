@@ -83,7 +83,7 @@ function makeActionButton(messageId) {
     button.setAttribute('aria-label', '메시지 치환하기');
     button.setAttribute('role', 'button');
     button.tabIndex = 0;
-    button.innerHTML = '<i class="fa-solid fa-arrow-right-arrow-left" aria-hidden="true"></i>';
+    button.innerHTML = '<i class="fa-solid fa-right-left" aria-hidden="true"></i>';
     return button;
 }
 
@@ -98,11 +98,6 @@ function addButtonToMessage(messageElement) {
 
     const messageId = Number.parseInt(messageElement.getAttribute('mesid') ?? '', 10);
     if (!Number.isInteger(messageId) || messageId < 0) {
-        return;
-    }
-
-    const context = getContext();
-    if (!context?.chat?.[messageId]) {
         return;
     }
 
@@ -358,9 +353,15 @@ function attachSillyTavernEvents() {
     }
 
     eventsAttached = true;
+    scheduleButtonsRefresh();
 }
 
 function initialize() {
+    if (!document.body) {
+        document.addEventListener('DOMContentLoaded', initialize, { once: true });
+        return;
+    }
+
     if (initialized) {
         scheduleButtonsRefresh();
         attachSillyTavernEvents();
@@ -376,6 +377,11 @@ function initialize() {
 
     attachSillyTavernEvents();
     scheduleButtonsRefresh();
+
+    // Catch chats that were already rendered before the extension finished loading.
+    [100, 300, 700, 1500, 3000].forEach(delay => {
+        setTimeout(addButtonsToRenderedMessages, delay);
+    });
 }
 
 export function init() {
