@@ -130,18 +130,6 @@ function addButtonsToRenderedMessages() {
     document.querySelectorAll('#chat .mes[mesid], .mes[mesid]').forEach(addButtonToMessage);
 }
 
-function createLabeledField(labelText, element) {
-    const label = document.createElement('label');
-    label.className = `${EXTENSION_ID}__field`;
-
-    const title = document.createElement('span');
-    title.className = `${EXTENSION_ID}__label`;
-    title.textContent = labelText;
-
-    label.append(title, element);
-    return label;
-}
-
 function createTextarea(className, value, readOnly = false) {
     const textarea = document.createElement('textarea');
     textarea.className = `text_pole ${className}`;
@@ -198,10 +186,7 @@ function openReplacer(messageId) {
     overlay.innerHTML = `
         <section class="${EXTENSION_ID}__dialog" role="dialog" aria-modal="true" aria-labelledby="${EXTENSION_ID}__title">
             <header class="${EXTENSION_ID}__header">
-                <div>
-                    <h3 id="${EXTENSION_ID}__title">메시지 치환기</h3>
-                    <span class="${EXTENSION_ID}__source-badge"></span>
-                </div>
+                <h3 id="${EXTENSION_ID}__title">메시지 치환기</h3>
                 <button type="button" class="menu_button ${EXTENSION_ID}__close" aria-label="닫기" title="닫기">
                     <i class="fa-solid fa-xmark" aria-hidden="true"></i>
                 </button>
@@ -218,12 +203,35 @@ function openReplacer(messageId) {
     `;
 
     const body = overlay.querySelector(`.${EXTENSION_ID}__body`);
-    const badge = overlay.querySelector(`.${EXTENSION_ID}__source-badge`);
-    badge.textContent = source.kind;
-
     const sourceArea = createTextarea(`${EXTENSION_ID}__source`, source.text, true);
     const resultArea = createTextarea(`${EXTENSION_ID}__result`, source.text, false);
     resultArea.placeholder = '치환 결과가 여기에 표시됩니다.';
+
+    const sourceField = document.createElement('div');
+    sourceField.className = `${EXTENSION_ID}__field ${EXTENSION_ID}__source-field`;
+
+    const sourceHeading = document.createElement('div');
+    sourceHeading.className = `${EXTENSION_ID}__section-heading`;
+
+    const sourceLabel = document.createElement('span');
+    sourceLabel.className = `${EXTENSION_ID}__label`;
+    sourceLabel.textContent = `불러온 ${source.kind}`;
+
+    const sourceToggle = document.createElement('button');
+    sourceToggle.type = 'button';
+    sourceToggle.className = `menu_button menu_button_icon ${EXTENSION_ID}__source-toggle`;
+    sourceToggle.setAttribute('aria-expanded', 'false');
+    sourceToggle.innerHTML = '<i class="fa-solid fa-chevron-down" aria-hidden="true"></i><span>펼치기</span>';
+    sourceToggle.addEventListener('click', () => {
+        const expanded = sourceField.classList.toggle(`${EXTENSION_ID}__source-field--expanded`);
+        sourceToggle.setAttribute('aria-expanded', String(expanded));
+        sourceToggle.innerHTML = expanded
+            ? '<i class="fa-solid fa-chevron-up" aria-hidden="true"></i><span>접기</span>'
+            : '<i class="fa-solid fa-chevron-down" aria-hidden="true"></i><span>펼치기</span>';
+    });
+
+    sourceHeading.append(sourceLabel, sourceToggle);
+    sourceField.append(sourceHeading, sourceArea);
 
     const resultField = document.createElement('div');
     resultField.className = `${EXTENSION_ID}__field ${EXTENSION_ID}__result-field`;
@@ -237,9 +245,11 @@ function openReplacer(messageId) {
 
     const expandButton = document.createElement('button');
     expandButton.type = 'button';
-    expandButton.className = `menu_button menu_button_icon ${EXTENSION_ID}__expand`;
+    expandButton.className = `menu_button ${EXTENSION_ID}__expand`;
     expandButton.setAttribute('aria-pressed', 'false');
-    expandButton.innerHTML = '<i class="fa-solid fa-expand" aria-hidden="true"></i><span>확대</span>';
+    expandButton.setAttribute('aria-label', '결과 크게 보기');
+    expandButton.title = '결과 크게 보기';
+    expandButton.innerHTML = '<i class="fa-solid fa-expand" aria-hidden="true"></i>';
 
     resultHeading.append(resultLabel, expandButton);
     resultField.append(resultHeading, resultArea);
@@ -247,12 +257,23 @@ function openReplacer(messageId) {
     const replacementList = document.createElement('div');
     replacementList.className = `${EXTENSION_ID}__replacement-list`;
 
+    const replacementSection = document.createElement('div');
+    replacementSection.className = `${EXTENSION_ID}__field ${EXTENSION_ID}__replacement-section`;
+
+    const replacementHeading = document.createElement('div');
+    replacementHeading.className = `${EXTENSION_ID}__section-heading`;
+
+    const replacementLabel = document.createElement('span');
+    replacementLabel.className = `${EXTENSION_ID}__label`;
+    replacementLabel.textContent = '치환 목록';
+
     let runReplacement;
 
     const updateReplacementRows = () => {
         const rows = [...replacementList.querySelectorAll(`.${EXTENSION_ID}__replacement-row`)];
-        rows.forEach(row => {
+        rows.forEach((row, index) => {
             row.classList.toggle(`${EXTENSION_ID}__replacement-row--single`, rows.length === 1);
+            row.querySelector(`.${EXTENSION_ID}__row-number`).textContent = String(index + 1);
             row.querySelector(`.${EXTENSION_ID}__remove-pair`).hidden = rows.length === 1;
         });
     };
@@ -261,16 +282,23 @@ function openReplacer(messageId) {
         const row = document.createElement('div');
         row.className = `${EXTENSION_ID}__replacement-row`;
 
+        const rowNumber = document.createElement('span');
+        rowNumber.className = `${EXTENSION_ID}__row-number`;
+
         const searchInput = document.createElement('input');
         searchInput.type = 'text';
         searchInput.className = `text_pole ${EXTENSION_ID}__search`;
-        searchInput.placeholder = '예: Hongjin';
+        searchInput.placeholder = '찾을 단어';
         searchInput.autocomplete = 'off';
+
+        const arrow = document.createElement('span');
+        arrow.className = `${EXTENSION_ID}__pair-arrow`;
+        arrow.innerHTML = '<i class="fa-solid fa-arrow-right" aria-hidden="true"></i>';
 
         const replacementInput = document.createElement('input');
         replacementInput.type = 'text';
         replacementInput.className = `text_pole ${EXTENSION_ID}__replacement`;
-        replacementInput.placeholder = '예: 홍진';
+        replacementInput.placeholder = '바꿀 단어';
         replacementInput.autocomplete = 'off';
 
         const removeButton = document.createElement('button');
@@ -294,18 +322,14 @@ function openReplacer(messageId) {
             });
         });
 
-        row.append(
-            createLabeledField('찾을 단어', searchInput),
-            createLabeledField('바꿀 단어', replacementInput),
-            removeButton,
-        );
+        row.append(rowNumber, searchInput, arrow, replacementInput, removeButton);
         return row;
     };
 
     const addPairButton = document.createElement('button');
     addPairButton.type = 'button';
     addPairButton.className = `menu_button menu_button_icon ${EXTENSION_ID}__add-pair`;
-    addPairButton.innerHTML = '<i class="fa-solid fa-plus" aria-hidden="true"></i> 치환 항목 추가';
+    addPairButton.innerHTML = '<i class="fa-solid fa-plus" aria-hidden="true"></i><span>새 항목</span>';
     addPairButton.addEventListener('click', () => {
         const row = createReplacementRow();
         replacementList.append(row);
@@ -315,6 +339,8 @@ function openReplacer(messageId) {
 
     replacementList.append(createReplacementRow());
     updateReplacementRows();
+    replacementHeading.append(replacementLabel, addPairButton);
+    replacementSection.append(replacementHeading, replacementList);
 
     const applyButton = document.createElement('button');
     applyButton.type = 'button';
@@ -324,13 +350,12 @@ function openReplacer(messageId) {
     const applyRow = document.createElement('div');
     applyRow.className = `${EXTENSION_ID}__apply-row`;
     const hint = document.createElement('span');
-    hint.textContent = '영문은 대소문자 구분 없이, 여러 항목은 위에서 아래 순서로 치환됩니다.';
+    hint.textContent = '위에서 아래 순서 · 영문 대소문자 무시';
     applyRow.append(hint, applyButton);
 
     body.append(
-        createLabeledField(`불러온 ${source.kind}`, sourceArea),
-        replacementList,
-        addPairButton,
+        sourceField,
+        replacementSection,
         applyRow,
         resultField,
     );
@@ -338,9 +363,11 @@ function openReplacer(messageId) {
     const setResultExpanded = expanded => {
         overlay.classList.toggle(`${EXTENSION_ID}__overlay--result-expanded`, expanded);
         expandButton.setAttribute('aria-pressed', String(expanded));
+        expandButton.setAttribute('aria-label', expanded ? '결과 원래 크기로 보기' : '결과 크게 보기');
+        expandButton.title = expanded ? '결과 원래 크기로 보기' : '결과 크게 보기';
         expandButton.innerHTML = expanded
-            ? '<i class="fa-solid fa-compress" aria-hidden="true"></i><span>축소</span>'
-            : '<i class="fa-solid fa-expand" aria-hidden="true"></i><span>확대</span>';
+            ? '<i class="fa-solid fa-compress" aria-hidden="true"></i>'
+            : '<i class="fa-solid fa-expand" aria-hidden="true"></i>';
         resultArea.focus();
     };
 
