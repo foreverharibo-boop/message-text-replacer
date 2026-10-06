@@ -121,17 +121,43 @@ body:has(.message-text-replacer__overlay) {
     white-space: nowrap;
 }
 
-.message-text-replacer__input-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 12px;
+.message-text-replacer__replacement-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
 }
 
-.message-text-replacer__input-grid input {
+.message-text-replacer__replacement-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 42px;
+    gap: 10px;
+    align-items: end;
+}
+
+.message-text-replacer__replacement-row--single {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.message-text-replacer__replacement-row input {
     width: 100%;
     min-width: 0;
     height: 42px;
     box-sizing: border-box;
+}
+
+.message-text-replacer__remove-pair {
+    width: 42px;
+    min-width: 42px;
+    height: 42px;
+    min-height: 42px;
+    padding: 0;
+}
+
+.message-text-replacer__add-pair {
+    align-self: flex-end;
+    min-height: 38px;
+    padding: 6px 12px;
+    white-space: nowrap;
 }
 
 .message-text-replacer__source,
@@ -175,17 +201,19 @@ body:has(.message-text-replacer__overlay) {
 
 .message-text-replacer__footer {
     justify-content: flex-end;
+    padding: 9px 16px;
     border-top: 1px solid var(--SmartThemeBorderColor, #666);
 }
 
 .message-text-replacer__footer > button {
     flex: 1 1 0;
+    box-sizing: border-box;
     width: 0;
     min-width: 0;
-    height: 52px;
-    min-height: 52px;
+    height: 40px;
+    min-height: 40px;
     margin: 0;
-    padding: 8px 12px;
+    padding: 5px 10px;
 }
 
 .message-text-replacer__copy {
@@ -230,9 +258,22 @@ body:has(.message-text-replacer__overlay) {
         padding: 14px;
     }
 
-    .message-text-replacer__input-grid {
-        grid-template-columns: 1fr;
+    .message-text-replacer__replacement-row {
+        grid-template-columns: minmax(0, 1fr) 42px;
         gap: 10px;
+    }
+
+    .message-text-replacer__replacement-row--single {
+        grid-template-columns: 1fr;
+    }
+
+    .message-text-replacer__replacement-row .message-text-replacer__field {
+        grid-column: 1;
+    }
+
+    .message-text-replacer__remove-pair {
+        grid-column: 2;
+        grid-row: 1 / span 2;
     }
 
     .message-text-replacer__apply-row {

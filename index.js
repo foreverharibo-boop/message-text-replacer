@@ -222,18 +222,6 @@ function openReplacer(messageId) {
     badge.textContent = source.kind;
 
     const sourceArea = createTextarea(`${EXTENSION_ID}__source`, source.text, true);
-    const searchInput = document.createElement('input');
-    searchInput.type = 'text';
-    searchInput.className = `text_pole ${EXTENSION_ID}__search`;
-    searchInput.placeholder = '예: Hongjin';
-    searchInput.autocomplete = 'off';
-
-    const replacementInput = document.createElement('input');
-    replacementInput.type = 'text';
-    replacementInput.className = `text_pole ${EXTENSION_ID}__replacement`;
-    replacementInput.placeholder = '예: 홍진';
-    replacementInput.autocomplete = 'off';
-
     const resultArea = createTextarea(`${EXTENSION_ID}__result`, source.text, false);
     resultArea.placeholder = '치환 결과가 여기에 표시됩니다.';
 
@@ -256,12 +244,77 @@ function openReplacer(messageId) {
     resultHeading.append(resultLabel, expandButton);
     resultField.append(resultHeading, resultArea);
 
-    const inputGrid = document.createElement('div');
-    inputGrid.className = `${EXTENSION_ID}__input-grid`;
-    inputGrid.append(
-        createLabeledField('찾을 단어', searchInput),
-        createLabeledField('바꿀 단어', replacementInput),
-    );
+    const replacementList = document.createElement('div');
+    replacementList.className = `${EXTENSION_ID}__replacement-list`;
+
+    let runReplacement;
+
+    const updateReplacementRows = () => {
+        const rows = [...replacementList.querySelectorAll(`.${EXTENSION_ID}__replacement-row`)];
+        rows.forEach(row => {
+            row.classList.toggle(`${EXTENSION_ID}__replacement-row--single`, rows.length === 1);
+            row.querySelector(`.${EXTENSION_ID}__remove-pair`).hidden = rows.length === 1;
+        });
+    };
+
+    const createReplacementRow = () => {
+        const row = document.createElement('div');
+        row.className = `${EXTENSION_ID}__replacement-row`;
+
+        const searchInput = document.createElement('input');
+        searchInput.type = 'text';
+        searchInput.className = `text_pole ${EXTENSION_ID}__search`;
+        searchInput.placeholder = '예: Hongjin';
+        searchInput.autocomplete = 'off';
+
+        const replacementInput = document.createElement('input');
+        replacementInput.type = 'text';
+        replacementInput.className = `text_pole ${EXTENSION_ID}__replacement`;
+        replacementInput.placeholder = '예: 홍진';
+        replacementInput.autocomplete = 'off';
+
+        const removeButton = document.createElement('button');
+        removeButton.type = 'button';
+        removeButton.className = `menu_button ${EXTENSION_ID}__remove-pair`;
+        removeButton.title = '치환 항목 삭제';
+        removeButton.setAttribute('aria-label', '치환 항목 삭제');
+        removeButton.innerHTML = '<i class="fa-solid fa-xmark" aria-hidden="true"></i>';
+        removeButton.addEventListener('click', () => {
+            row.remove();
+            updateReplacementRows();
+        });
+
+        [searchInput, replacementInput].forEach(input => {
+            input.addEventListener('keydown', event => {
+                if (event.key === 'Enter') {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    runReplacement();
+                }
+            });
+        });
+
+        row.append(
+            createLabeledField('찾을 단어', searchInput),
+            createLabeledField('바꿀 단어', replacementInput),
+            removeButton,
+        );
+        return row;
+    };
+
+    const addPairButton = document.createElement('button');
+    addPairButton.type = 'button';
+    addPairButton.className = `menu_button menu_button_icon ${EXTENSION_ID}__add-pair`;
+    addPairButton.innerHTML = '<i class="fa-solid fa-plus" aria-hidden="true"></i> 치환 항목 추가';
+    addPairButton.addEventListener('click', () => {
+        const row = createReplacementRow();
+        replacementList.append(row);
+        updateReplacementRows();
+        row.querySelector(`.${EXTENSION_ID}__search`).focus();
+    });
+
+    replacementList.append(createReplacementRow());
+    updateReplacementRows();
 
     const applyButton = document.createElement('button');
     applyButton.type = 'button';
@@ -271,12 +324,13 @@ function openReplacer(messageId) {
     const applyRow = document.createElement('div');
     applyRow.className = `${EXTENSION_ID}__apply-row`;
     const hint = document.createElement('span');
-    hint.textContent = '영문은 대소문자와 관계없이 모두 치환됩니다.';
+    hint.textContent = '영문은 대소문자 구분 없이, 여러 항목은 위에서 아래 순서로 치환됩니다.';
     applyRow.append(hint, applyButton);
 
     body.append(
         createLabeledField(`불러온 ${source.kind}`, sourceArea),
-        inputGrid,
+        replacementList,
+        addPairButton,
         applyRow,
         resultField,
     );
@@ -294,31 +348,28 @@ function openReplacer(messageId) {
         setResultExpanded(!overlay.classList.contains(`${EXTENSION_ID}__overlay--result-expanded`));
     });
 
-    const runReplacement = () => {
-        if (!searchInput.value) {
+    runReplacement = () => {
+        const pairs = [...replacementList.querySelectorAll(`.${EXTENSION_ID}__replacement-row`)]
+            .map(row => ({
+                search: row.querySelector(`.${EXTENSION_ID}__search`).value,
+                replacement: row.querySelector(`.${EXTENSION_ID}__replacement`).value,
+            }))
+            .filter(pair => pair.search.length > 0);
+
+        if (pairs.length === 0) {
             notify('warning', '찾을 단어를 입력해주세요.');
-            searchInput.focus();
+            replacementList.querySelector(`.${EXTENSION_ID}__search`).focus();
             return;
         }
 
-        resultArea.value = replaceAllLiteral(
+        resultArea.value = pairs.reduce(
+            (text, pair) => replaceAllLiteral(text, pair.search, pair.replacement),
             source.text,
-            searchInput.value,
-            replacementInput.value,
         );
         resultArea.focus();
     };
 
     applyButton.addEventListener('click', runReplacement);
-    [searchInput, replacementInput].forEach(input => {
-        input.addEventListener('keydown', event => {
-            if (event.key === 'Enter') {
-                event.preventDefault();
-                event.stopPropagation();
-                runReplacement();
-            }
-        });
-    });
 
     const dismiss = () => closePopup(overlay);
     overlay.querySelector(`.${EXTENSION_ID}__close`).addEventListener('click', dismiss);
@@ -348,7 +399,7 @@ function openReplacer(messageId) {
     document.addEventListener('keydown', overlay.__escapeHandler, true);
 
     document.body.appendChild(overlay);
-    setTimeout(() => searchInput.focus(), 50);
+    setTimeout(() => replacementList.querySelector(`.${EXTENSION_ID}__search`).focus(), 50);
 }
 
 function onDocumentClick(event) {
