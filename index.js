@@ -237,6 +237,25 @@ function openReplacer(messageId) {
     const resultArea = createTextarea(`${EXTENSION_ID}__result`, source.text, false);
     resultArea.placeholder = '치환 결과가 여기에 표시됩니다.';
 
+    const resultField = document.createElement('div');
+    resultField.className = `${EXTENSION_ID}__field ${EXTENSION_ID}__result-field`;
+
+    const resultHeading = document.createElement('div');
+    resultHeading.className = `${EXTENSION_ID}__result-heading`;
+
+    const resultLabel = document.createElement('span');
+    resultLabel.className = `${EXTENSION_ID}__label`;
+    resultLabel.textContent = '결과 · 직접 수정 가능';
+
+    const expandButton = document.createElement('button');
+    expandButton.type = 'button';
+    expandButton.className = `menu_button menu_button_icon ${EXTENSION_ID}__expand`;
+    expandButton.setAttribute('aria-pressed', 'false');
+    expandButton.innerHTML = '<i class="fa-solid fa-expand" aria-hidden="true"></i><span>확대</span>';
+
+    resultHeading.append(resultLabel, expandButton);
+    resultField.append(resultHeading, resultArea);
+
     const inputGrid = document.createElement('div');
     inputGrid.className = `${EXTENSION_ID}__input-grid`;
     inputGrid.append(
@@ -259,8 +278,21 @@ function openReplacer(messageId) {
         createLabeledField(`불러온 ${source.kind}`, sourceArea),
         inputGrid,
         applyRow,
-        createLabeledField('결과 · 직접 수정 가능', resultArea),
+        resultField,
     );
+
+    const setResultExpanded = expanded => {
+        overlay.classList.toggle(`${EXTENSION_ID}__overlay--result-expanded`, expanded);
+        expandButton.setAttribute('aria-pressed', String(expanded));
+        expandButton.innerHTML = expanded
+            ? '<i class="fa-solid fa-compress" aria-hidden="true"></i><span>축소</span>'
+            : '<i class="fa-solid fa-expand" aria-hidden="true"></i><span>확대</span>';
+        resultArea.focus();
+    };
+
+    expandButton.addEventListener('click', () => {
+        setResultExpanded(!overlay.classList.contains(`${EXTENSION_ID}__overlay--result-expanded`));
+    });
 
     const runReplacement = () => {
         if (!searchInput.value) {
@@ -306,7 +338,11 @@ function openReplacer(messageId) {
         if (event.key === 'Escape') {
             event.preventDefault();
             event.stopPropagation();
-            dismiss();
+            if (overlay.classList.contains(`${EXTENSION_ID}__overlay--result-expanded`)) {
+                setResultExpanded(false);
+            } else {
+                dismiss();
+            }
         }
     };
     document.addEventListener('keydown', overlay.__escapeHandler, true);
