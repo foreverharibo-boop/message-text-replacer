@@ -75,10 +75,18 @@ function scheduleButtonsRefresh(delay = 0) {
     refreshTimer = setTimeout(addButtonsToRenderedMessages, delay);
 }
 
-function makeActionButton(messageId) {
+function getButtonMessageId(button) {
+    const value = button?.dataset?.mesid ?? button?.closest?.('.mes[mesid]')?.getAttribute('mesid') ?? '';
+    const messageId = Number.parseInt(value, 10);
+    return Number.isInteger(messageId) && messageId >= 0 ? messageId : null;
+}
+
+function makeActionButton(messageId = null) {
     const button = document.createElement('div');
     button.className = `mes_button interactable ${BUTTON_CLASS}`;
-    button.dataset.mesid = String(messageId);
+    if (Number.isInteger(messageId)) {
+        button.dataset.mesid = String(messageId);
+    }
     button.title = '메시지 치환하기';
     button.setAttribute('aria-label', '메시지 치환하기');
     button.setAttribute('role', 'button');
@@ -95,7 +103,10 @@ function makeActionButton(messageId) {
         event.preventDefault();
         event.stopPropagation();
         event.stopImmediatePropagation();
-        openReplacer(messageId);
+        const resolvedMessageId = getButtonMessageId(button);
+        if (resolvedMessageId !== null) {
+            openReplacer(resolvedMessageId);
+        }
     });
 
     return button;
@@ -106,27 +117,33 @@ function addButtonToMessage(messageElement) {
         return;
     }
 
-    if (messageElement.querySelector(`.${BUTTON_CLASS}`)) {
-        return;
-    }
-
     const messageId = Number.parseInt(messageElement.getAttribute('mesid') ?? '', 10);
     if (!Number.isInteger(messageId) || messageId < 0) {
         return;
     }
 
-    const container =
-        messageElement.querySelector('.extraMesButtons') ??
-        messageElement.querySelector('.mes_buttons');
+    const extraContainers = [...messageElement.querySelectorAll('.extraMesButtons')];
+    const containers = extraContainers.length > 0
+        ? extraContainers
+        : [...messageElement.querySelectorAll('.mes_buttons')];
 
-    if (!container) {
-        return;
-    }
+    containers.forEach(container => {
+        if (!container.querySelector(`.${BUTTON_CLASS}`)) {
+            container.insertBefore(makeActionButton(messageId), container.firstChild);
+        }
+    });
+}
 
-    container.insertBefore(makeActionButton(messageId), container.firstChild);
+function addButtonToMessageTemplate() {
+    document.querySelectorAll('#message_template .extraMesButtons').forEach(container => {
+        if (!container.querySelector(`.${BUTTON_CLASS}`)) {
+            container.insertBefore(makeActionButton(), container.firstChild);
+        }
+    });
 }
 
 function addButtonsToRenderedMessages() {
+    addButtonToMessageTemplate();
     document.querySelectorAll('#chat .mes[mesid], .mes[mesid]').forEach(addButtonToMessage);
 }
 
@@ -432,13 +449,16 @@ function openReplacer(messageId) {
 function onDocumentClick(event) {
     const button = event.target.closest?.(`.${BUTTON_CLASS}`);
     if (!button) {
+        if (event.target.closest?.('.mes')) {
+            scheduleButtonsRefresh();
+        }
         return;
     }
 
     event.preventDefault();
     event.stopPropagation();
-    const messageId = Number.parseInt(button.dataset.mesid ?? '', 10);
-    if (Number.isInteger(messageId)) {
+    const messageId = getButtonMessageId(button);
+    if (messageId !== null) {
         openReplacer(messageId);
     }
 }
@@ -470,7 +490,9 @@ function attachSillyTavernEvents() {
         'CHARACTER_MESSAGE_RENDERED',
         'USER_MESSAGE_RENDERED',
         'MESSAGE_EDITED',
+        'MESSAGE_UPDATED',
         'MESSAGE_SWIPED',
+        'MORE_MESSAGES_LOADED',
     ];
 
     for (const key of eventKeys) {
