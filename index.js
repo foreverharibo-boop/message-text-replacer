@@ -83,7 +83,8 @@ function getButtonMessageId(button) {
 
 function makeActionButton(messageId = null) {
     const button = document.createElement('div');
-    button.className = `mes_button interactable ${BUTTON_CLASS}`;
+    // Match native message actions so the icon uses their font metrics and baseline.
+    button.className = `mes_button interactable fa-solid fa-right-left ${BUTTON_CLASS}`;
     if (Number.isInteger(messageId)) {
         button.dataset.mesid = String(messageId);
     }
@@ -91,7 +92,6 @@ function makeActionButton(messageId = null) {
     button.setAttribute('aria-label', '메시지 치환하기');
     button.setAttribute('role', 'button');
     button.tabIndex = 0;
-    button.innerHTML = '<i class="fa-solid fa-right-left" aria-hidden="true"></i>';
 
     // SillyTavern also listens to clicks inside the message action bar and may
     // close/rebuild it before a document-level delegated handler runs.
